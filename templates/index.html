@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Object Detection & Counter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Object Detection & Counter</h1>
+            <div class="controls">
+                <div class="count-display">
+                    <span>Count: <span id="count">{{ count }}</span></span>
+                    <span class="status-indicator" id="status-indicator">●</span>
+                </div>
+                <button id="reset-button">Reset Count</button>
+                <button id="debug-button">Debug Info</button>
+            </div>
+        </header>
+        <main>
+            <div class="video-container">
+                <img src="{{ url_for('video_feed') }}" alt="Live Video Feed" id="video-feed">
+                <div class="detection-info">
+                    <div class="info-item">
+                        <span>Detection Mode:</span>
+                        <span class="value">Fast & Stable</span>
+                    </div>
+                    <div class="info-item">
+                        <span>Confidence Threshold:</span>
+                        <span class="value">25%</span>
+                    </div>
+                    <div class="info-item">
+                        <span>Stability Frames:</span>
+                        <span class="value">3</span>
+                    </div>
+                </div>
+            </div>
+            <div class="debug-panel" id="debug-panel" style="display: none;">
+                <h3>Debug Information</h3>
+                <div id="debug-content"></div>
+            </div>
+        </main>
+        <footer>
+            <div class="status-bar">
+                <span>Status: <span class="status-active" id="status-text">Active</span></span>
+                <span>Tracking: <span id="tracking-count">0</span> objects</span>
+            </div>
+        </footer>
+    </div>
+    <script>
+        document.getElementById('reset-button').addEventListener('click', function() {
+            fetch('/reset', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('count').textContent = 0;
+                        // Visual feedback
+                        this.style.backgroundColor = '#4CAF50';
+                        setTimeout(() => {
+                            this.style.backgroundColor = '';
+                        }, 500);
+                    }
+                });
+        });
+
+        document.getElementById('debug-button').addEventListener('click', function() {
+            const debugPanel = document.getElementById('debug-panel');
+            if (debugPanel.style.display === 'none') {
+                debugPanel.style.display = 'block';
+                this.textContent = 'Hide Debug';
+                updateDebugInfo();
+            } else {
+                debugPanel.style.display = 'none';
+                this.textContent = 'Debug Info';
+            }
+        });
+
+        function updateDebugInfo() {
+            fetch('/debug')
+                .then(response => response.json())
+                .then(data => {
+                    const debugContent = document.getElementById('debug-content');
+                    let html = `
+                        <div class="debug-item">
+                            <strong>Total Tracked:</strong> ${data.total_tracked}
+                        </div>
+                        <div class="debug-item">
+                            <strong>Visible Objects:</strong> ${data.visible_objects}
+                        </div>
+                        <div class="debug-item">
+                            <strong>Current Count:</strong> ${data.object_count}
+                        </div>
+                        <div class="debug-item">
+                            <strong>Tracked Objects:</strong>
+                        </div>
+                    `;
+                    
+                    for (const [trackId, obj] of Object.entries(data.tracked_objects)) {
+                        html += `
+                            <div class="debug-object">
+                                <span>ID: ${trackId}</span>
+                                <span>Visible: ${obj.visible}</span>
+                                <span>Hits: ${obj.hits}</span>
+                                <span>Stable: ${obj.stable_frames}</span>
+                                <span>Conf: ${obj.confidence.toFixed(2)}</span>
+                                <span>Crossed: ${obj.crossed}</span>
+                            </div>
+                        `;
+                    }
+                    
+                    debugContent.innerHTML = html;
+                });
+        }
+
+        // Update count and status every second
+        setInterval(function() {
+            fetch('/get_count')
+                .then(response => response.json())
+                .then(data => {
+                    const countElement = document.getElementById('count');
+                    const oldCount = parseInt(countElement.textContent);
+                    const newCount = data.count;
+                    
+                    countElement.textContent = newCount;
+                    
+                    // Visual feedback for count changes
+                    if (newCount > oldCount) {
+                        countElement.style.color = '#4CAF50';
+                        setTimeout(() => {
+                            countElement.style.color = '';
+                        }, 1000);
+                    } else if (newCount < oldCount) {
+                        countElement.style.color = '#f44336';
+                        setTimeout(() => {
+                            countElement.style.color = '';
+                        }, 1000);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching count:', error);
+                    document.getElementById('status-text').textContent = 'Error';
+                    document.getElementById('status-text').className = 'status-error';
+                });
+        }, 1000);
+
+        // Update debug info every 2 seconds if visible
+        setInterval(function() {
+            if (document.getElementById('debug-panel').style.display !== 'none') {
+                updateDebugInfo();
+            }
+        }, 2000);
+
+        // Add visual feedback for video feed
+        const videoFeed = document.getElementById('video-feed');
+        videoFeed.addEventListener('load', function() {
+            document.getElementById('status-indicator').style.color = '#4CAF50';
+        });
+        
+        videoFeed.addEventListener('error', function() {
+            document.getElementById('status-indicator').style.color = '#f44336';
+        });
+    </script>
+</body>
+</html>

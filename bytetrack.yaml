@@ -1,0 +1,22 @@
+# ByteTrack configuration file
+
+# tracking thresholds
+track_high_thresh: 0.6
+track_low_thresh: 0.1
+new_track_thresh: 0.7
+
+# track buffer
+track_buffer: 30
+
+# matching thresholds
+match_thresh: 0.8
+
+# global motion compensation
+gmc_method: "orb" # "orb", "ecc", "sift" or "none"
+
+# proximity and appearance thresholds
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+
+# re-identification
+with_reid: false
